@@ -1,0 +1,14 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {reconcile:r}=require('./ledger');
+test('empty',()=>assert.equal(r('','').ok,false));
+test('BOM, order, CRLF',()=>assert.ok(r('\uFEFFa\r\nb','b\na').ok));
+test('leading zero',()=>assert.equal(r('01','1').issues.length,2));
+test('case',()=>assert.equal(r('A','a').matched,0));
+test('group separator',()=>assert.equal(r('a\x1db','ab').ok,false));
+test('spaces',()=>assert.deepEqual(r(' a',' a').issues[0].flags,['edge_space']));
+test('both duplicates',()=>assert.deepEqual(r('a\na','a\na').issues[0].flags,['manifest_duplicate','rescan']));
+test('blank rows',()=>assert.deepEqual(r('a','a\n\na').issues[0].scanLines,[1,3]));
+test('unknown repeat',()=>assert.deepEqual(r('','x\nx').issues[0].flags,['unexpected','rescan']));
+test('missing',()=>assert.deepEqual(r('x','').issues[0].flags,['missing']));
+test('large input',()=>{const s=Array.from({length:50000},(_,i)=>String(i)).join('\n');assert.equal(r(s,s).matched,50000)});

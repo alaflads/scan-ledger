@@ -1,0 +1,50 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scan Ledger · Приёмка</title>
+<style>
+*{box-sizing:border-box}body{margin:5vh auto;padding:0 5%;max-width:970px;background:#f4f6f1;color:#153a34;font:16px/1.5 system-ui}header{font-weight:700;letter-spacing:2px}h1{font-size:clamp(28px,5vw,46px);margin:18px 0 0;letter-spacing:-1px}p{margin:6px 0 24px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}label{font-weight:600}textarea{width:100%;margin-top:8px;padding:14px;border:1px solid #97ada5;border-radius:10px;height:176px;font:15px/1.6 monospace}button{background:#dce7df;color:inherit;padding:12px 17px;border:none;border-radius:9px;font:600 15px system-ui;cursor:pointer;margin:8px 4px 8px 0}#check{background:#095d4f;color:white}article{background:white;border-left:4px solid #de8834;padding:12px;margin:10px 0;overflow-wrap:anywhere;white-space:pre-wrap}small{display:block;margin:16px 0}h2{font-size:20px}
+</style>
+<header>▥ SCAN LEDGER</header><h1>Сверка маркировки</h1>
+<p>Вставьте по одному коду на строку. Сравнение точное, включая пробелы. Данные остаются в браузере.</p>
+<main><label>По документам<textarea id="manifest" spellcheck="false" autocapitalize="off" placeholder="Коды поставщика"></textarea></label>
+<label>При сканировании<textarea id="scans" spellcheck="false" autocapitalize="off" placeholder="Результаты сканирования"></textarea></label></main>
+<button id="check">Сверить</button><button id="demo">Пример</button><button id="clear">Очистить</button>
+<section aria-live="polite"><h2 id="summary"></h2><div id="rows"></div></section>
+<button id="more" hidden>Ещё 100</button><button id="save" hidden>Скачать отчёт JSON</button>
+<small>Только для уникальных кодов. Сервис не проверяет подлинность и статус маркировки. Отчёт содержит коды расхождений.</small>
+<script src="ledger.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const labels={missing:'Не найден',unexpected:'Лишний',rescan:'Повтор скана',manifest_duplicate:'Дубль в документах',edge_space:'Пробел у края'};
+let report,offset;
+function reset(){
+ report=null;offset=0;el('rows').replaceChildren();el('summary').textContent='';
+ el('more').hidden=el('save').hidden=true;
+}
+function page(){
+ for(const row of report.issues.slice(offset,offset+100)){
+  const item=document.createElement('article');
+  item.textContent=row.flags.map(f=>labels[f]).join(' · ')+'  '+JSON.stringify(row.code)+'\nСтроки документа — '+(row.expectedLines.join(', ')||'нет')+' / сканы — '+(row.scanLines.join(', ')||'нет');
+  el('rows').append(item);
+ }
+ offset+=100;el('more').hidden=offset>=report.issues.length;
+}
+function compare(){
+ reset();report=reconcile(el('manifest').value,el('scans').value);
+ const r=report;
+ el('summary').textContent=!r.expectedUnique&&!r.observedUnique?'Введите коды':(r.ok?'Всё совпало':'Проверьте расхождения')+' · Без замечаний '+r.matched+' · С замечаниями '+r.issues.length;
+ el('save').hidden=!(r.expectedUnique||r.observedUnique);page();
+}
+el('check').onclick=compare;el('more').onclick=page;
+el('manifest').oninput=el('scans').oninput=reset;
+el('clear').onclick=()=>{el('manifest').value=el('scans').value='';reset()};
+el('demo').onclick=()=>{
+ if((el('manifest').value||el('scans').value)&&!confirm('Заменить введённые данные примером?'))return;
+ el('manifest').value='001-A\n002-B\n003-C';el('scans').value='001-A\n002-B\n002-B\n004-D';compare();
+};
+el('save').onclick=()=>{
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+ link.download='ledger.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
+</script></html>
