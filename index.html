@@ -340,7 +340,7 @@ const sampleCodes="SL-DEMO-0001-X32\nSL-DEMO-0002-X33\nSL-DEMO-0003-X34\nSL-DEMO
 const $=id=>document.getElementById(id);
 const video=$('video'),photo=$('photo'),overlay=$('overlay'),manifest=$('manifest'),scans=$('scans');
 const labels={missing:'Не найден',unexpected:'Лишний',rescan:'Повтор скана',manifest_duplicate:'Дубль в документе',edge_space:'Пробел у края',same_frame:'Одинаковые коды в кадре'};
-let activeCodes,updateTimer,flashTimer,report,offset,epoch=0,stream,clip,worker,watchdog,mode='',example=false;
+let liveFrame,detailEvery,lastHit,activeCodes,updateTimer,flashTimer,report,offset,epoch=0,stream,clip,worker,watchdog,mode='',example=false;
 const seenTwice=new Set();
 const lines=s=>s.replace(/^\uFEFF/,'').split(/\r\n|\n|\r/).filter(Boolean);
 const visible=s=>s.replaceAll('\x1d','␝');
@@ -394,7 +394,7 @@ const populated=()=>!!(scans.value||manifest.value);
 $('clear').onclick=()=>{if(!populated()||confirm('Удалить все коды текущей партии?'))reset()};
 function start(kind){
  if(example&&kind!=='demo')reset();
- stop(!mode);mode=kind;example=kind==='demo';
+ stop(!mode);mode=kind;liveFrame=0;detailEvery=3;lastHit=performance.now();example=kind==='demo';
  $('sample').hidden=photo.hidden=true;
  $('badge').textContent={live:'Камера',clip:'Видео',demo:'Учебная партия',image:'Фото'}[kind];
  activeCodes=new Set(lines(scans.value));
@@ -425,7 +425,10 @@ const buffer=document.createElement('canvas'),ctx=buffer.getContext('2d',{willRe
 async function scan(source,id){
  if(id!==epoch)return;
  const w=source.videoWidth||source.naturalWidth,h=source.videoHeight||source.naturalHeight;
- const live=mode==='live',scale=Math.min(1,(live?960:mode==='clip'?1440:3000)/Math.max(w,h));
+ const live=mode==='live',began=performance.now();
+ // Periodically keep finer modules while leaving most frames at low latency.
+ const detail=live&&Math.max(w,h)>960&&++liveFrame%detailEvery===0;
+ const scale=Math.min(1,(live?(detail?1440:960):mode==='clip'?1440:3000)/Math.max(w,h));
  const W=Math.round(w*scale),H=Math.round(h*scale);
  if(!W||!H)throw Error('empty');
  if(buffer.width!==W||buffer.height!==H){buffer.width=W;buffer.height=H}
@@ -434,7 +437,9 @@ async function scan(source,id){
   photo.width=W;photo.height=H;photo.getContext('2d').drawImage(buffer,0,0);photo.hidden=false;
  }
  const hits=await decode(ctx.getImageData(0,0,W,H),live);if(id!==epoch)return;
- overlay.width=W;overlay.height=H;overlay.hidden=false;
+ if(detail){detailEvery=performance.now()-began>180?6:3;liveFrame=0}
+ if(overlay.width!==W||overlay.height!==H){overlay.width=W;overlay.height=H}
+ overlay.hidden=false;overlay.getContext('2d').clearRect(0,0,W,H);
  const pen=overlay.getContext('2d'),known=activeCodes,fresh=[],count=new Map();
  let invalid=0,changed=false;
  for(const {text} of hits)count.set(text,(count.get(text)||0)+1);
@@ -455,6 +460,13 @@ async function scan(source,id){
    flashTimer=setTimeout(()=>{$('stage').classList.remove('found');$('delta').textContent=''},400);
    if(!updateTimer)updateTimer=setTimeout(()=>{updateTimer=null;update()},450);
   }else update();
+ }
+ if(live&&!invalid){
+  if(hits.length)lastHit=performance.now();
+  if(!hits.length&&performance.now()-lastHit<900)return;
+  say(hits.length?'В последнем удачном кадре '+hits.length+' · Всего уникальных '+known.size+'':
+   known.size?'Считано '+known.size+' · Продолжайте сканирование или нажмите «Стоп».':'Наведите камеру на коды. Если они мелкие, подойдите ближе.');
+  return;
  }
  say((hits.length?'В кадре '+hits.length+' · Новых '+fresh.length+' · Всего уникальных '+known.size:'Коды не найдены. Поднесите камеру ближе или выберите более чёткий снимок.')+(invalid?' Пропущено с недопустимыми символами: '+invalid:''));
 }
