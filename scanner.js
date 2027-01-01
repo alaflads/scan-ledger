@@ -7,7 +7,7 @@ const seenTwice=new Set();
 const lines=s=>s.replace(/^\uFEFF/,'').split(/\r\n|\n|\r/).filter(Boolean);
 const visible=s=>s.replaceAll('\x1d','␝');
 const say=s=>$('state').textContent=s;
-let targets=new Set(),audioContext,lastSignal=-Infinity;
+let targets=new Set();
 const goal=$('goal');
 function showGoal(codes){
  const manual=goal.validity.valid?Number(goal.value):0;
@@ -23,30 +23,6 @@ function showGoal(codes){
   (!manual&&codes.size>n?' · Вне списка '+(codes.size-n):'');
 }
 goal.oninput=()=>showGoal((mode&&activeCodes)||new Set(lines(scans.value)));
-$('buzzLabel').hidden=typeof navigator.vibrate!=='function';
-function arm(){
- if(!$('sound').checked)return;
- try{
-  const Audio=window.AudioContext||window.webkitAudioContext;
-  audioContext??=new Audio();
-  audioContext.resume().catch(()=>{});
- }catch{}
-}
-$('sound').onchange=arm;
-function signal(){
- if(performance.now()-lastSignal<140)return;
- lastSignal=performance.now();
- try{if($('buzz').checked)navigator.vibrate?.(35)}catch{}
- if(!$('sound').checked||audioContext?.state!=='running')return;
- try{
-  const ac=audioContext,t=ac.currentTime,osc=ac.createOscillator(),gain=ac.createGain();
-  osc.frequency.value=880;
-  gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.09,t+.006);
-  gain.gain.exponentialRampToValueAtTime(.0001,t+.09);
-  osc.connect(gain);gain.connect(ac.destination);osc.start(t);osc.stop(t+.1);
- }catch{}
-}
-
 function more(){
  for(const it of report.issues.slice(offset,offset+100)){
   const a=document.createElement('article'),code=document.createElement('code');
@@ -274,7 +250,7 @@ async function scan(source,id){
  if(fresh.length)scans.value+=(scans.value&&!scans.value.endsWith('\n')?'\n':'')+fresh.join('\n');
  if(fresh.length||changed){
   if(mode==='live'||mode==='clip'){
-   showGoal(known);if(live&&fresh.length)signal();$('delta').textContent=fresh.length?'+'+fresh.length:'Повтор';
+   showGoal(known);$('delta').textContent=fresh.length?'+'+fresh.length:'Повтор';
    $('stage').classList.add('found');clearTimeout(flashTimer);
    flashTimer=setTimeout(()=>{$('stage').classList.remove('found');$('delta').textContent=''},400);
    if(!updateTimer)updateTimer=setTimeout(()=>{updateTimer=null;update()},450);
@@ -313,7 +289,6 @@ function halt(){
 async function moving(file){
  const id=start(file?'clip':'live');
  try{
-  if(!file)arm();
   if(file){clip=URL.createObjectURL(file);video.src=clip}
   else{
    if(!navigator.mediaDevices?.getUserMedia)throw Error('https');
