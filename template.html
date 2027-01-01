@@ -1,0 +1,50 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan Ledger · Приёмка</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1180px;padding:0 4% 40px;background:#f2f5f4;color:#142d30;font:15px/1.5 system-ui,sans-serif}
+header,.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{height:78px;border-bottom:1px solid #d5dfdd}b.brand{font-size:20px;letter-spacing:-.7px;display:flex;align-items:center;gap:10px}
+svg{background:#123d3b;border-radius:9px;padding:6px}small,footer,summary{color:#486160;font-size:13px}h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1.3px;margin:22px 0 16px}
+main{display:grid;grid-template-columns:1.13fr 1fr;gap:18px;align-items:start}
+section{min-width:0;background:white;border-radius:19px;border:1px solid #dce5e2;padding:20px}
+h2{font-size:18px;margin:0}button,.pick{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:#e8f1ee;color:#123d3b;border:none;border-radius:10px;padding:11px 15px;font:600 14px system-ui;min-height:44px}
+button:hover,.pick:hover{filter:brightness(.94)}button:disabled{opacity:.5;cursor:default}.primary{background:#006b58;color:white}.link{background:none;color:#006b58;padding:6px}
+.controls{display:flex;gap:8px;flex-wrap:wrap}.controls>*{flex:1}
+#stage{background:#102e31;position:relative;overflow:hidden;border-radius:14px;margin:12px 0;aspect-ratio:4/3;display:grid;place-items:center}
+#stage>*{position:absolute;width:100%;height:100%;object-fit:contain}#sample{width:80%;height:80%;border-radius:8px}#state{min-height:44px;margin:12px 0 0;font-size:14px}
+#badge{border-radius:30px;background:#d9f6e8;color:#075441;font-size:12px;font-weight:650;padding:5px 10px}
+textarea{width:100%;resize:vertical;border-radius:10px;background:#f7f9f8;border:1px solid #d0ddda;padding:12px;font:14px/1.55 ui-monospace,monospace;min-height:86px}
+label{font-weight:600;display:block;margin:10px 0 6px}#stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:14px 0}
+#stats div{padding:10px;background:#eff4f2;border-radius:10px;font-size:12px}strong{font-size:25px;display:block;font-variant-numeric:tabular-nums}#stats div:last-child{background:#fff3df}
+article{border-top:1px solid #e4e9e7;padding:8px 0;overflow-wrap:anywhere;font-size:14px}article code{display:block;color:#546462}#rows{max-height:270px;overflow:auto}#result{font-weight:600}
+footer{padding-top:18px}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer;padding:7px 0}[hidden]{display:none!important}
+@media(max-width:750px){main{grid-template-columns:1fr}section{padding:14px}header{height:64px}button,.pick{padding:9px 10px}textarea{font-size:16px}h1{margin:15px 0}#stats div{padding:8px}}
+
+#stage #hud{top:10px;left:10px;width:auto;height:auto;display:flex;align-items:center;gap:12px;background:#082928e8;color:white;border:1px solid #ffffff36;border-radius:12px;padding:7px 12px;font-size:13px;font-weight:600;pointer-events:none}
+#hud b{font-size:23px;font-variant-numeric:tabular-nums}#hud span{color:#71f6bc}
+#stage.on{aspect-ratio:auto;height:min(54svh,510px);background:#031011}
+#stage.on.found{box-shadow:0 0 0 3px #09bd8c}
+#camera{flex:2;font-weight:700;min-height:52px;font-size:16px}
+#camera.active{background:#9e342b}
+#load{flex:1}
+@media(max-width:750px){body.running header,body.running h1,body.running h2,body.running #badge{display:none}body.running #stage{height:calc(100svh - 188px);margin-top:0}body.running main{padding-top:6px}body.running section:first-child{padding:10px}}
+</style>
+<header><b class="brand"><svg width="34" height="34" viewBox="0 0 22 22" fill="none" stroke="#90ffcd" stroke-width="2.3"><path d="M1 7V1H7M15 1H21V7M1 15V21H7M15 21H21V15M4 11H18"/></svg>Scan Ledger</b><small>На устройстве · 0.2.0</small></header>
+<h1>Поточное сканирование</h1>
+<main><section><div class="bar"><h2>Сканер</h2><span id="badge">Пример · 12 кодов</span></div>
+<div id="stage"><img id="sample" alt="12 тестовых кодов Data Matrix" src="data:image/png;base64,@@DEMO@@"><video id="video" muted playsinline hidden></video><canvas id="photo" hidden></canvas><canvas id="overlay" hidden></canvas><div id="hud" hidden><b id="total">0</b> уникальных <span id="delta"></span></div></div>
+<div class="controls"><button id="camera" class="primary">Начать сканирование</button><button id="load">Видео / фото</button><input id="files" hidden type="file" accept="video/*,image/*"></div>
+<div id="state" role="status">Ведите камеру вдоль упаковок. Повторные кадры не увеличат счётчик. Для проверки без товаров нажмите «Распознать пример».</div>
+<div class="bar"><button class="link" id="demo">Распознать пример</button><button class="link" id="clear">Очистить всё</button></div>
+<details><summary>Как сканировать и сверять</summary>Начните с 3–4 хорошо освещённых этикеток. Держите камеру неподвижно, избегайте бликов. Зелёная рамка означает, что код прочитан. Оранжевая отмечает одинаковые коды в одном кадре. Повторные кадры не увеличивают счётчик. Для повторной проверки остановите камеру и сделайте фото. Видео проверяется выборочно. Сверяйте итог с количеством упаковок. Для камеры нужен доступ к ней и защищённая страница HTTPS либо localhost.</details>
+</section>
+<section><div class="bar"><h2>Сверка партии</h2><button class="link" id="import">Загрузить TXT</button><input id="txt" type="file" hidden accept=".txt"></div>
+<div id="stats"><div><strong id="expected">0</strong>В документе</div><div><strong id="actual">0</strong>Считано</div><div><strong id="issues">—</strong>Замечания</div></div>
+<label for="manifest">Коды из документа</label><textarea id="manifest" rows="3" placeholder="По одному коду на строку" spellcheck="false" autocapitalize="off"></textarea>
+<label for="scans">Считанные коды</label><textarea id="scans" rows="4" placeholder="Появятся после сканирования" spellcheck="false" autocapitalize="off"></textarea>
+<small>Сравнение точное. Сохраняются пробелы, регистр и разделители GS.</small>
+<p id="result" aria-live="polite"></p><div id="rows"></div><button id="more" hidden>Ещё 100</button>
+<div class="controls"><button id="excel" class="primary">Excel</button><button id="csv">CSV</button><button id="json">JSON</button></div>
+</section></main>
+<footer>Коды обрабатываются локально. Отчёты содержат данные партии. Приложение не проверяет подлинность и статус маркировки. При закрытии страницы сессия сбрасывается.<details><summary>Лицензии</summary><pre>@@LICENSE@@</pre></details></footer>
+<script>@@JS@@</script></html>
