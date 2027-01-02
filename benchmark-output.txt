@@ -1,0 +1,25 @@
+131.0.6778.0
+demo.png (1200, 900)
+Scan Ledger matched 12 missing 0 unexpected 0 repeats 0
+ZXing-C++ matched 12 missing 0 unexpected 0 repeats 0
+libdmtx matched 12 missing 0 unexpected 0 repeats 0
+demo48.png (1200, 900)
+Scan Ledger matched 48 missing 0 unexpected 0 repeats 0
+ZXing-C++ matched 48 missing 0 unexpected 0 repeats 0
+libdmtx matched 48 missing 0 unexpected 0 repeats 0
+demo100.png (2400, 2400)
+Scan Ledger matched 100 missing 0 unexpected 0 repeats 0
+ZXing-C++ matched 100 missing 0 unexpected 0 repeats 0
+libdmtx matched 100 missing 0 unexpected 0 repeats 0
+demo200.png (3000, 1500)
+Scan Ledger matched 200 missing 0 unexpected 0 repeats 0
+ZXing-C++ matched 200 missing 0 unexpected 0 repeats 0
+libdmtx matched 200 missing 0 unexpected 0 repeats 0
+demo100.png (840, 840)
+Scan Ledger matched 100 missing 0 unexpected 0 repeats 0
+ZXing-C++ matched 100 missing 0 unexpected 0 repeats 0
+libdmtx matched 100 missing 0 unexpected 0 repeats 0
+demo200.png (1050, 525)
+Scan Ledger matched 102 missing 98 unexpected 0 repeats 0
+ZXing-C++ matched 103 missing 97 unexpected 0 repeats 0
+libdmtx matched 87 missing 113 unexpected 0 repeats 0

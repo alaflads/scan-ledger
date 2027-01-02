@@ -1,12 +1,22 @@
-# Scan Ledger · 0.3.0
+# Scan Ledger · 0.4.0
 
-[Open the live scanner](https://alaflads.github.io/scan-ledger/) · [Test sheet for a second screen](https://alaflads.github.io/scan-ledger/demo.png)
+[English demo](https://alaflads.github.io/scan-ledger/en.html) · [Русская версия](https://alaflads.github.io/scan-ledger/) · [Test sheet for a second screen](https://alaflads.github.io/scan-ledger/demo.png)
 
 **Scan a shipment by sweeping a phone camera across Data Matrix labels.** Scan Ledger compares unique serials against a packing list and flags missing, unexpected and repeated codes. Matching counts can hide a substituted item. The built-in example shows this with 12 expected and 12 scanned labels.
 
-The Russian-language browser app runs locally without a backend. The standalone [reconciliation module](ledger.js) has no runtime dependencies and works in Node.js. The browser decoder uses ZXing-WASM.
+The English and Russian browser app runs locally without a backend. The standalone [reconciliation module](ledger.js) has no runtime dependencies and works in Node.js. The browser decoder uses ZXing-WASM.
 
-**Try it in 30 seconds.** Open the scanner in a fresh browser session and choose **Распознать пример**. The expected result is 11 clean matches, one missing serial and one unexpected serial. No camera permission is needed for this example.
+**Try it in 30 seconds.** Open the scanner in a fresh browser session and choose **Scan sample** (Распознать пример). The expected result is 11 clean matches, one missing serial and one unexpected serial. No camera permission is needed for this example.
+
+## Use the decoder in your project
+
+[Browser module and live video example](LIBRARY.md) · [Decoder comparison](BENCHMARK.md) · [Report a device test](https://github.com/alaflads/scan-ledger/issues/new?title=Camera%20test%20report)
+
+Copy `scan-ledger.mjs` to your own site. The same worker code powers both interfaces. The module accepts ImageData and returns decoded strings and corner positions. No account or network calls are required for decoding.
+
+## Help test on real devices
+
+Open the [48-code sheet](https://alaflads.github.io/scan-ledger/demo48.png) on another screen. Choose **Test with a reference sheet → 48** on the phone and leave Target empty. Sweep across the sheet once and then back. Report the first-pass count, final matched count, any unexpected codes, phone model, browser and lighting in GitHub Issues. Describe any drifting outlines. Only share synthetic data. Reports in English or Russian are welcome.
 
 ## Reproduce the checks
 
@@ -18,6 +28,7 @@ For an optional offline browser check, run the following in a Python virtual env
 python -m pip install playwright
 python -m playwright install chromium
 python verify_scanner.py
+python verify_module.py
 ```
 
 | Synthetic sheet | Full PNG | 20 overlapping crops |
@@ -26,17 +37,17 @@ python verify_scanner.py
 | [100](demo100.png) | 100/100 | 100/100 |
 | [200](demo200.png) | 200/200 | 200/200 |
 
-These are local results with Chromium 131 and the 0.3.0 HTML. [The browser check](verify_scanner.py) compares every decoded string to its reference list and checks the displayed reconciliation result. Each sweep feeds a 1200 × 900 canvas into the live decoder in four alternating rows, awaiting each frame. It bypasses the camera, overlay tracker and real-time scheduling. It cannot measure phone throughput or field accuracy.
+These are local results with Chromium 131 and the 0.4.0 HTML. [The browser check](verify_scanner.py) compares every decoded string to its reference list and checks the displayed reconciliation result. Each sweep feeds a 1200 × 900 canvas into the live decoder in four alternating rows, awaiting each frame. It bypasses the camera, overlay tracker and real-time scheduling. It cannot measure phone throughput or field accuracy.
 
 **Known limitation.** Separate timed simulations of a 1.25-second pass sometimes captured only 21 of 24 codes. One repeated run ended in a browser crash. More device testing is needed. Use overlapping passes and check missing serials before accepting a shipment.
 
 ## Live scanning
 
-On a phone, choose **Начать сканирование** and allow the rear camera. Sweep across the labels. The counter updates on each new detection. Stop with **Стоп**. The worker takes the latest frame after it finishes decoding, so old frames do not queue up. File video is processed separately at three samples per second. Photos are optional.
+On a phone, choose **Start scanning** (Начать сканирование) and allow the rear camera. Sweep across the labels. The counter updates on each new detection. Stop with **Stop** (Стоп). The worker takes the latest frame after it finishes decoding, so old frames do not queue up. File video is processed separately at three samples per second. Photos are optional.
 
 Для проверки без товара откройте тестовый лист на компьютере и направьте на него камеру телефона. Проведите по рядам дважды. Ожидается 12 уникальных кодов. Если часть не прочиталась, поднесите камеру ближе и пройдите ещё раз.
 
-For a camera test, open a linked sheet on a second screen. Expand **Проверка по тестовому листу** on the phone and select its size. This replaces the current batch after confirmation. Leave the manual goal empty so only expected serials count.
+For a camera test, open a linked sheet on a second screen. Expand **Test with a reference sheet** (Проверка по тестовому листу) on the phone and select its size. This replaces the current batch after confirmation. Leave the manual goal empty so only expected serials count.
 
 ## Проверка поточного режима
 
@@ -64,7 +75,7 @@ Only use with unique serials. Same-frame duplicates are flagged. Detections acro
 
 ## Development
 
-Use Node.js 22+ and Python 3. Run `npm ci --ignore-scripts`, then `npm run build` and `npm test`. The build inlines ZXing-WASM and SheetJS in index.html. SheetJS is used only to write spreadsheets. No CDN is needed at runtime. Third-party notices are included in the app. Original code is MIT licensed.
+Use Node.js 22+ and Python 3. Run `npm ci --ignore-scripts`, then `npm run build` and `npm test`. Edit template.html, scanner.js and en.json for UI changes. The build generates index.html, en.html and scan-ledger.mjs. The build inlines ZXing-WASM and SheetJS in index.html. SheetJS is used only to write spreadsheets. No CDN is needed at runtime. Third-party notices are included in the app. Original code is MIT licensed.
 
 The pure Node module also works separately:
 

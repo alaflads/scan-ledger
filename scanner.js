@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const video=$('video'),photo=$('photo'),overlay=$('overlay'),manifest=$('manifest'),scans=$('scans');
 const labels={missing:'Не найден',unexpected:'Лишний',rescan:'Повтор скана',manifest_duplicate:'Дубль в документе',edge_space:'Пробел у края',same_frame:'Одинаковые коды в кадре'};
-let liveFrame,detailEvery,lastHit,activeCodes,updateTimer,flashTimer,report,offset,epoch=0,stream,clip,worker,watchdog,mode='',example=false;
+let liveFrame,detailEvery,lastHit,activeCodes,updateTimer,flashTimer,report,offset,epoch=0,stream,clip,reader,mode='',example=false;
 const seenTwice=new Set();
 const lines=s=>s.replace(/^\uFEFF/,'').split(/\r\n|\n|\r/).filter(Boolean);
 const visible=s=>s.replaceAll('\x1d','␝');
@@ -113,11 +113,11 @@ function stop(keep=false){
  if(document.body.classList.contains('wide')&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
  wide(false);$('expand').hidden=true;
  motion.clear();video.onseeked=video.onerror=null;
- epoch++;clearTimeout(watchdog);
+ epoch++;
  clearTimeout(flashTimer);clearTimeout(updateTimer);updateTimer=null;
  if(activeCodes){update();activeCodes=null}
  document.body.classList.remove('running');$('stage').classList.remove('on','found');
- $('camera').classList.remove('active');$('hud').hidden=true;if(!keep){worker?.terminate();worker=null;}
+ $('camera').classList.remove('active');$('hud').hidden=true;if(!keep){reader?.close();reader=null;}
  stream?.getTracks().forEach(t=>t.stop());stream=null;
  video.pause();video.srcObject=null;video.removeAttribute('src');video.load();
  if(clip)URL.revokeObjectURL(clip);clip=null;mode='';
@@ -145,19 +145,12 @@ function start(kind){
  say('Подготовка сканера…');return epoch;
 }
 function initReader(){
- if(!worker){
-  const u=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
-  worker=new Worker(u);URL.revokeObjectURL(u);
- }
+ reader ??= createScanner();
+ reader.start();
 }
 function decode(frame,live){
  initReader();
- return new Promise((resolve,reject)=>{
-  watchdog=setTimeout(()=>reject(Error('timeout')),25000);
-  worker.onerror=reject;
-  worker.onmessage=({data})=>{clearTimeout(watchdog);data.error?reject(Error(data.error)):resolve(data.hits)};
-  worker.postMessage({frame,live},[frame.data.buffer]);
- });
+ return reader.decode(frame,{live,transfer:true});
 }
 const buffer=document.createElement('canvas'),ctx=buffer.getContext('2d',{willReadFrequently:true});
 function outline(pen,p,duplicate,W,unread=false){
@@ -379,7 +372,7 @@ async function still(src,isDemo){
 }
 $('demo').onclick=()=>{
  if(populated()&&!confirm('Заменить текущую партию учебными данными?'))return;
- reset();manifest.value=sampleCodes.replace('SL-DEMO-0012-X43','SL-DEMO-0099-XX');update();
+ reset();example=true;manifest.value=sampleCodes.replace('SL-DEMO-0012-X43','SL-DEMO-0099-XX');update();
  still($('sample').src,true);
 };
 function halt(){

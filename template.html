@@ -44,8 +44,11 @@ body.wide main section:first-child>:not(#stage):not(.controls),body.wide #load,b
 body.wide #stage{margin:0;min-height:0;flex:1;border-radius:0}
 body.wide .controls{padding:8px}
 body.wide #stage.found{outline:3px solid #09bd8c;outline-offset:-3px}
+.lang,footer a{color:#006b58;font-weight:600}
+.lang{padding:9px 5px}
+@media(max-width:500px){header small{display:none}.controls{gap:5px}.controls button{padding:8px}#expand{min-width:80px}}
 </style>
-<header><b class="brand"><svg width="34" height="34" viewBox="0 0 22 22" fill="none" stroke="#90ffcd" stroke-width="2.3"><path d="M1 7V1H7M15 1H21V7M1 15V21H7M15 21H21V15M4 11H18"/></svg>Scan Ledger</b><small>На устройстве · 0.3.0</small></header>
+<header><b class="brand"><svg width="34" height="34" viewBox="0 0 22 22" fill="none" stroke="#90ffcd" stroke-width="2.3"><path d="M1 7V1H7M15 1H21V7M1 15V21H7M15 21H21V15M4 11H18"/></svg>Scan Ledger</b><small>На устройстве · 0.4.0</small><a class="lang" href="en.html" lang="en" hreflang="en">English</a></header>
 <h1>Поточное сканирование</h1>
 <main><section><div class="bar"><h2>Сканер</h2><span id="badge">Пример · 12 кодов</span></div>
 <div id="stage"><img id="sample" alt="12 тестовых кодов Data Matrix" src="data:image/png;base64,@@DEMO@@"><video id="video" muted playsinline hidden></video><canvas id="photo" hidden></canvas><canvas id="overlay" hidden></canvas><div id="hud" hidden><b id="total">0</b> <span id="unit">уникальных</span> <span id="delta"></span></div></div>
@@ -68,5 +71,5 @@ body.wide #stage.found{outline:3px solid #09bd8c;outline-offset:-3px}
 <p id="result" aria-live="polite"></p><div id="rows"></div><button id="more" hidden>Ещё 100</button>
 <div class="controls"><button id="excel" class="primary">Excel</button><button id="csv">CSV</button><button id="json">JSON</button></div>
 </section></main>
-<footer>Коды обрабатываются локально. Отчёты содержат данные партии. Приложение не проверяет подлинность и статус маркировки. Текущая партия сохраняется в этом браузере до очистки. На общем устройстве нажмите «Очистить всё» после выгрузки.<details><summary>Лицензии</summary><pre>@@LICENSE@@</pre></details></footer>
+<footer><a href="https://github.com/alaflads/scan-ledger/issues/new?title=Camera%20test%20report&amp;body=Device%20and%20browser%3A%20%0ASheet%20size%3A%20%0AExpected%20and%20observed%3A%20%0AHow%20to%20reproduce%3A%20%0AUse%20synthetic%20codes%20only." target="_blank" rel="noopener noreferrer">Оставить отзыв на GitHub</a> · Только тестовые данные, без реальных кодов.<br>Коды обрабатываются локально. Отчёты содержат данные партии. Приложение не проверяет подлинность и статус маркировки. Текущая партия сохраняется в этом браузере до очистки. На общем устройстве нажмите «Очистить всё» после выгрузки.<details><summary>Лицензии</summary><pre>@@LICENSE@@</pre></details></footer>
 <script>@@JS@@</script></html>
