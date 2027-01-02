@@ -22,6 +22,7 @@ function showGoal(codes){
   (n<limit?'Осталось '+(limit-n):n>limit?'Сверх цели '+(n-limit):'Цель достигнута')+
   (!manual&&codes.size>n?' · Вне списка '+(codes.size-n):'');
 }
+goal.addEventListener('input',()=>persist());
 goal.oninput=()=>showGoal((mode&&activeCodes)||new Set(lines(scans.value)));
 function more(){
  for(const it of report.issues.slice(offset,offset+100)){
@@ -32,7 +33,62 @@ function more(){
  }
  offset+=100;$('more').hidden=offset>=report.issues.length;
 }
+const sessionKey='scan-ledger:batch:v1';
+let snapshot=null,conflict=false;
+function storageWarning(message){
+ $('saved').classList.add('warn');$('saved').textContent=message;
+}
+function persist(){
+ if(example||conflict)return;
+ try{
+  const data=populated()?JSON.stringify({manifest:manifest.value,scans:scans.value,goal:goal.value,duplicates:[...seenTwice]}):null;
+  if(data===snapshot)return;
+  if(localStorage.getItem(sessionKey)!==snapshot){
+   conflict=true;
+   storageWarning('Партия изменена в другой вкладке. Автосохранение приостановлено. Выгрузите отчёт и обновите страницу.');
+   return;
+  }
+  if(data)localStorage.setItem(sessionKey,data);else localStorage.removeItem(sessionKey);
+  snapshot=data;
+  $('saved').classList.remove('warn');
+  $('saved').textContent=data?'Партия сохранена в браузере · «Очистить всё» удалит её':'Автосохранение в этом браузере';
+ }catch{storageWarning('Не удалось сохранить партию. Выгрузите отчёт перед закрытием.')}
+}
+function restore(){
+ try{
+  snapshot=localStorage.getItem(sessionKey);
+  if(!snapshot)return;
+  const d=JSON.parse(snapshot);
+  if(![d.manifest,d.scans,d.goal,...d.duplicates].every(s=>typeof s==='string'))throw Error();
+  manifest.value=d.manifest;scans.value=d.scans;goal.value=d.goal;
+  for(const code of d.duplicates)seenTwice.add(code);
+  $('badge').textContent='Продолжение партии';
+  say('Партия восстановлена. Продолжите сканирование или нажмите «Очистить всё» для новой партии.');
+ }catch{storageWarning('Не удалось восстановить партию. Проверьте доступ к хранилищу браузера.')}
+}
+function wide(on){
+ document.body.classList.toggle('wide',on);
+ $('expand').textContent=on?'Свернуть':'На весь экран';
+ $('expand').setAttribute('aria-pressed',String(on));
+}
+$('expand').onclick=()=>{
+ const on=!document.body.classList.contains('wide');
+ wide(on);
+ if(on)document.documentElement.requestFullscreen?.().catch(()=>{});
+ else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+};
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)wide(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')wide(false)});
+for(const button of document.querySelectorAll('[data-sheet]'))button.onclick=()=>{
+ const n=button.dataset.sheet;
+ if(populated()&&!confirm('Заменить текущую партию тестовым списком на '+n+' кодов?'))return;
+ reset();manifest.value=sheets[n];update();$('tests').open=false;
+ $('badge').textContent='Тест · '+n;
+ say('Список загружен. Начните сканирование листа на '+n+' кодов.');
+};
+
 function update(){
+ persist();
  targets=new Set(lines(manifest.value));
  showGoal(new Set(lines(scans.value)));
  report=reconcile(manifest.value,scans.value);
@@ -54,6 +110,8 @@ function update(){
 }
 $('more').onclick=more;manifest.oninput=scans.oninput=update;
 function stop(keep=false){
+ if(document.body.classList.contains('wide')&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+ wide(false);$('expand').hidden=true;
  motion.clear();video.onseeked=video.onerror=null;
  epoch++;clearTimeout(watchdog);
  clearTimeout(flashTimer);clearTimeout(updateTimer);updateTimer=null;
@@ -81,7 +139,7 @@ function start(kind){
  if(kind==='live'||kind==='clip'){
   $('hud').hidden=false;showGoal(activeCodes);$('delta').textContent='';
   $('stage').classList.add('on');$('camera').classList.add('active');
-  if(kind==='live')document.body.classList.add('running');
+  if(kind==='live'){document.body.classList.add('running');$('expand').hidden=false}
  }
  $('camera').textContent='Стоп';scans.readOnly=true;
  say('Подготовка сканера…');return epoch;
@@ -116,11 +174,11 @@ const motion=(()=>{
   const width=src.videoWidth||src.width,height=src.videoHeight||src.height;
   const k=192/Math.max(width,height),w=Math.round(width*k),h=Math.round(height*k);
   if(thumb.width!==w||thumb.height!==h){thumb.width=w;thumb.height=h}
-  g.drawImage(src,0,0,w,h);
+  g.imageSmoothingQuality='medium';g.drawImage(src,0,0,w,h);
   return {w,h,data:g.getImageData(0,0,w,h).data};
  }
  // Match a small, textured patch. Drop the box on blur, occlusion or ambiguity.
- function move(box,a,b){
+ function move(box,a,b,hint){
   const {w,h}=a;
   if(w!==b.w||h!==b.h)return false;
   const x=Math.round(box.x),y=Math.round(box.y),r=box.r;
@@ -144,13 +202,49 @@ const motion=(()=>{
    }
    best=err;dx=u;dy=v;
   }
+  if(hint)test(hint[0],hint[1]);
   test(0,0);
-  if(best>n*9){
+  if(best>n*9&&!hint){
    const limit=Math.min(16,2*r);
    for(let v=-limit;v<=limit;v++)for(let u=-limit;u<=limit;u++)test(u,v);
   }
-  if(best/n>Math.min(43,contrast*.82))return false;
+  if(hint&&best>n*9){
+   for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++)test(hint[0]+u,hint[1]+v);
+  }
+  if(best/n>Math.min(43,contrast*.82)){
+   // Carry a weak patch briefly only if nearby motion agrees and texture remains.
+   if(!hint||box.weak>=3||best/n>Math.min(62,contrast*1.14))return false;
+   let low=255,high=0;
+   for(let i=-r;i<=r;i+=step)for(let j=-r;j<=r;j+=step){
+    const value=b.data[at+4*((i+dy)*w+j+dx)];
+    low=Math.min(low,value);high=Math.max(high,value);
+   }
+   if(high-low<48)return false;
+   box.weak=(box.weak||0)+1;
+  }else box.weak=0;
   box.x+=dx;box.y+=dy;box.dx+=dx;box.dy+=dy;return true;
+ }
+ // Use a consensus from distributed anchors to avoid global searches per label.
+ function follow(list,a,b){
+  if(list.length<6)return list.filter(box=>move(box,a,b));
+  const anchors=new Set(),votes=new Map(),kept=[];
+  let hint=null,best=0;
+  for(let i=0;i<list.length;i+=Math.ceil(list.length/12)){
+   const box=list[i],x=box.x,y=box.y;
+   anchors.add(box);
+   if(!move(box,a,b))continue;
+   kept.push(box);
+   const u=Math.round(box.x-x),v=Math.round(box.y-y),key=u+','+v;
+   const count=(votes.get(key)||0)+1;votes.set(key,count);
+   if(count>best){best=count;hint=[u,v]}
+  }
+  if(best<Math.max(3,anchors.size*.45))hint=null;
+  for(const box of list){
+   if(anchors.has(box)&&kept.includes(box))continue;
+   if(anchors.has(box)&&!hint)continue;
+   if(move(box,a,b,hint))kept.push(box);
+  }
+  return kept;
  }
  function render(){
   const pen=overlay.getContext('2d'),W=overlay.width,H=overlay.height;
@@ -169,9 +263,9 @@ const motion=(()=>{
   lastTime=video.currentTime;
   if(!boxes.length&&!pending.length)return;
   const frame=sample(video);
-  if(pending.length&&pending.length<8)pending.push(frame);
+  if(pending.length&&pending.length<16)pending.push(frame);
   if(boxes.length){
-   boxes=boxes.filter(box=>move(box,previous,frame));
+   boxes=follow(boxes,previous,frame);
    previous=frame;render();
   }
  }
@@ -183,28 +277,28 @@ const motion=(()=>{
   if(!pending.length)return;
   const now=performance.now();
   boxes=boxes.filter(b=>b.until>now);
-  if(items.length&&now-began<420&&pending.length<8){
+  if(items.length&&now-began<420&&pending.length<16){
    let ref=pending[0];
    let current=items.map(({p,duplicate,unread,text})=>{
     const sx=ref.w/overlay.width,sy=ref.h/overlay.height;
     const x=(p.topLeft.x+p.bottomRight.x)*sx/2,y=(p.topLeft.y+p.bottomRight.y)*sy/2;
     const size=Math.hypot(p.topRight.x-p.topLeft.x,p.topRight.y-p.topLeft.y)*sx;
     const r=Math.max(3,Math.min(10,Math.round(size*.42)));
-    return {p,duplicate,unread,text,width:overlay.width,height:overlay.height,x,y,r,size,dx:0,dy:0,until:now+(unread?220:650)};
+    return {p,duplicate,unread,text,width:overlay.width,height:overlay.height,x,y,r,size,dx:0,dy:0,until:now+(unread?200:900)};
    });
    for(const frame of pending.slice(1)){
-    current=current.filter(box=>move(box,ref,frame));ref=frame;
+    current=follow(current,ref,frame);ref=frame;
    }
    if(previous&&(previous.w!==ref.w||previous.h!==ref.h))boxes=[];
    previous=ref;
    // Prefer recent successful reads. Never infer a new serial from motion.
    const merged=[];
-   for(const box of [...current.filter(b=>!b.unread),...boxes.filter(b=>!b.unread),...current.filter(b=>b.unread)]){
+   for(const box of [...current.filter(b=>!b.unread),...boxes.filter(b=>!b.unread),...current.filter(b=>b.unread),...boxes.filter(b=>b.unread)]){
     if(merged.some(b=>(b.text&&b.text===box.text&&!box.duplicate)||
      Math.hypot(b.x-box.x,b.y-box.y)<.48*Math.min(b.size,box.size)))continue;
     merged.push(box);
    }
-   boxes=merged.slice(0,128);
+   boxes=merged.slice(0,255);
   }
   pending=[];render();
  }
@@ -217,7 +311,7 @@ async function scan(source,id){
  const live=mode==='live',began=performance.now();
  // Periodically keep finer modules while leaving most frames at low latency.
  const detail=live&&++liveFrame%detailEvery===0;
- const scale=Math.min(1,(live?(detail?1440:liveFrame%2?720:960):mode==='clip'?1440:3000)/Math.max(w,h));
+ const scale=Math.min(1,(live?(detail?1600:liveFrame%2?960:1200):mode==='clip'?1440:3000)/Math.max(w,h));
  const W=Math.round(w*scale),H=Math.round(h*scale);
  if(!W||!H)throw Error('empty');
  if(buffer.width!==W||buffer.height!==H){buffer.width=W;buffer.height=H}
@@ -229,7 +323,11 @@ async function scan(source,id){
  if(tracking)motion.begin(source);
  const detected=await decode(ctx.getImageData(0,0,W,H),live);if(id!==epoch)return;
  const hits=detected.filter(d=>!d.unread);
- if(detail){detailEvery=performance.now()-began>180?6:3;liveFrame=0}
+ if(live){
+  // If a fast pass misses fine modules, prioritize a detailed pass next.
+  if(detail){detailEvery=performance.now()-began>180?5:3;liveFrame=0}
+  else if(detected.length>hits.length+1||!hits.length)liveFrame=detailEvery-1;
+ }
  if(overlay.width!==W||overlay.height!==H){overlay.width=W;overlay.height=H}
  overlay.hidden=false;overlay.getContext('2d').clearRect(0,0,W,H);
  const pen=overlay.getContext('2d'),known=activeCodes,fresh=[],count=new Map();
@@ -249,6 +347,7 @@ async function scan(source,id){
  }
  if(fresh.length)scans.value+=(scans.value&&!scans.value.endsWith('\n')?'\n':'')+fresh.join('\n');
  if(fresh.length||changed){
+  persist();
   if(mode==='live'||mode==='clip'){
    showGoal(known);$('delta').textContent=fresh.length?'+'+fresh.length:'Повтор';
    $('stage').classList.add('found');clearTimeout(flashTimer);
@@ -335,7 +434,7 @@ $('txt').onchange=async e=>{
  const s=await f.text();if(example)reset();manifest.value=s;update();
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='live')halt()});
-window.addEventListener('pagehide',stop);
+window.addEventListener('pagehide',()=>stop());
 function save(ext,body,type){
  const a=document.createElement('a');a.download='scan-ledger.'+ext;
  a.href=URL.createObjectURL(new Blob([body],{type}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
@@ -356,6 +455,6 @@ $('excel').onclick=()=>{
  XLSX.utils.book_append_sheet(book,sheet,'Сверка');
  save('xlsx',XLSX.write(book,{type:'array',bookType:'xlsx'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 };
-update();
+restore();update();
 
 try{initReader()}catch{say('Распознавание заблокировано браузером. Доступна ручная сверка.')}

@@ -1,4 +1,4 @@
-# Scan Ledger · 0.2.0
+# Scan Ledger · 0.3.0
 
 [Open the live scanner](https://alaflads.github.io/scan-ledger/) · [Test sheet for a second screen](https://alaflads.github.io/scan-ledger/demo.png)
 
@@ -9,6 +9,12 @@ On a phone, choose **Начать сканирование** and allow the rear 
 Для проверки без товара откройте тестовый лист на компьютере и направьте на него камеру телефона. Проведите по рядам дважды. Ожидается 12 уникальных кодов. Если часть не прочиталась, поднесите камеру ближе и пройдите ещё раз.
 
 A local Data Matrix scanner and reconciliation tool for serialized shipments. Compare a manifest against detections from photos, a camera or a video without uploading the labels. The interface is in Russian.
+
+## Проверка поточного режима
+
+На компьютере откройте [48 кодов](https://alaflads.github.io/scan-ledger/demo48.png), [100 кодов](https://alaflads.github.io/scan-ledger/demo100.png) или [200 кодов](https://alaflads.github.io/scan-ledger/demo200.png). На телефоне раскройте «Проверка по тестовому листу», выберите такое же число и начните сканирование. Выбор заменит текущую партию после подтверждения. Ручную цель оставьте пустой. Увеличьте лист и ведите камеру по рядам с перекрытием. После остановки проверьте надпись «Все коды совпали». Отдельные списки доступны в [demo48.txt](demo48.txt), [demo100.txt](demo100.txt) и [demo200.txt](demo200.txt).
+
+На двух больших листах размер и угол меняются, на каждой десятой метке есть небольшой белый дефект. Это синтетические данные. Проверка исходных PNG не измеряет скорость камеры. На телефоне кнопка «На весь экран» разворачивает камеру в пределах окна, если браузер не поддерживает системный полноэкранный режим.
 
 ## Try it without hardware
 
@@ -26,7 +32,7 @@ Select **Распознать пример**. The app decodes the sample image o
 
 ## Limits
 
-Only use with unique serials. Same-frame duplicates are flagged. Detections across frames and photos are deduplicated and cannot prove that two different physical items have different labels. Manual repeats in the text area are reported. Live overlays lag behind motion. Video sampling can miss brief appearances. No guarantee of completeness, authenticity or regulatory compliance. No registry lookups. Codes containing NUL or line breaks cannot be imported from the scanner. No automatic scanner-prefix removal. Session data is held in memory. Treat downloaded reports as sensitive.
+Only use with unique serials. Same-frame duplicates are flagged. Detections across frames and photos are deduplicated and cannot prove that two different physical items have different labels. Manual repeats in the text area are reported. Live overlays lag behind motion. Video sampling can miss brief appearances. No guarantee of completeness, authenticity or regulatory compliance. No registry lookups. Codes containing NUL or line breaks cannot be imported from the scanner. No automatic scanner-prefix removal. The active manifest, scans, target and duplicate flags are saved in localStorage in this browser until cleared. Other pages on the same origin can access them. Use a trusted device, one tab at a time, and clear the batch after exporting. Storage may be unavailable or evicted. Camera frames are never saved by Scan Ledger. Treat downloaded reports as sensitive.
 
 ## Development
 
